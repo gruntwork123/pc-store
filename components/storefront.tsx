@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type CartLine, readCart, writeCart } from "@/lib/cart";
 import {
   defaultProductCategories,
@@ -116,6 +116,8 @@ export default function Storefront({
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [cartNotice, setCartNotice] = useState(false);
+  const noticeTimer = useRef<number | null>(null);
 
   const categories = [
     { label: "All gear", key: "All" as const, icon: "✳" },
@@ -144,6 +146,28 @@ export default function Storefront({
     return () => window.removeEventListener("keydown", focusSearch);
   }, []);
 
+  useEffect(
+    () => () => {
+      if (noticeTimer.current !== null) {
+        window.clearTimeout(noticeTimer.current);
+      }
+    },
+    [],
+  );
+
+  function showNotice(message: string, showCartAction = false) {
+    setNotice(message);
+    setCartNotice(showCartAction);
+    if (noticeTimer.current !== null) {
+      window.clearTimeout(noticeTimer.current);
+    }
+    noticeTimer.current = window.setTimeout(() => {
+      setNotice("");
+      setCartNotice(false);
+      noticeTimer.current = null;
+    }, 2600);
+  }
+
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLowerCase();
     return catalog.filter((product) => {
@@ -167,7 +191,7 @@ export default function Storefront({
 
   function addToCart(product: Product) {
     if (product.stock <= 0) {
-      setNotice("This product is currently out of stock.");
+      showNotice("This product is currently out of stock.");
       return;
     }
 
@@ -191,8 +215,7 @@ export default function Storefront({
         ];
     setCart(nextCart);
     writeCart(nextCart);
-    setNotice(`${product.name} added to your cart`);
-    window.setTimeout(() => setNotice(""), 2600);
+    showNotice(`${product.name} added to your cart`, true);
   }
 
   function updateQuantity(id: string, delta: number) {
@@ -275,7 +298,7 @@ export default function Storefront({
           <button className="cart-button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${cartCount} items`}>
             <span className="cart-glyph">▱</span>
             <span>Cart</span>
-            <b>{cartCount}</b>
+            <b key={cartCount} className="cart-count-pop">{cartCount}</b>
           </button>
         </div>
       </header>
@@ -356,7 +379,7 @@ export default function Storefront({
                 <div className="product-media">
                   {product.badge && <span className="product-badge">{product.badge}</span>}
                   <ProductArtwork product={product} />
-                  <button className="wishlist-button" aria-label={`Save ${product.name}`} onClick={() => setNotice("Saved items are available when accounts launch.")}>♡</button>
+                  <button className="wishlist-button" aria-label={`Save ${product.name}`} onClick={() => showNotice("Saved items are available when accounts launch.")}>♡</button>
                 </div>
                 <div className="product-meta"><span>{product.brand}</span><span className={`stock-status${product.stock > 0 ? "" : " out-of-stock"}`}><i /> {product.stock > 0 ? "IN STOCK" : "OUT OF STOCK"}</span></div>
                 <h3>{product.name}</h3>
@@ -429,7 +452,33 @@ export default function Storefront({
         <small>© 2026 Cambo PC Build. Built for your next level.</small>
       </footer>
 
-      {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice("")}>×</button></div>}
+      {notice && (
+        <div className="toast" role="status">
+          <span className="toast-message">{notice}</span>
+          {cartNotice && (
+            <button
+              className="toast-view-cart"
+              onClick={() => {
+                setCartOpen(true);
+                setNotice("");
+                setCartNotice(false);
+              }}
+            >
+              View cart
+            </button>
+          )}
+          <button
+            className="toast-close"
+            onClick={() => {
+              setNotice("");
+              setCartNotice(false);
+            }}
+            aria-label="Dismiss notification"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {cartOpen && (
         <div className="drawer-backdrop" onMouseDown={(event) => {
@@ -448,7 +497,7 @@ export default function Storefront({
                     </div>
                   ))}
                 </div>
-                <div className="cart-summary"><div><span>Subtotal</span><b>{formatUsd(subtotal)}</b></div><small>{formatKhr(subtotal, exchangeRate)} · Estimated delivery: {formatUsd(freeShippingThreshold === 0 || subtotal >= freeShippingThreshold ? 0 : deliveryFee)}</small><button className="button button-primary checkout-button" onClick={() => setNotice("Checkout is a demo. Payment processing will be connected in a later phase.")}>Continue to checkout <span>↗</span></button><button className="clear-cart" onClick={clearCart}>Clear cart</button></div>
+                <div className="cart-summary"><div><span>Subtotal</span><b>{formatUsd(subtotal)}</b></div><small>{formatKhr(subtotal, exchangeRate)} · Estimated delivery: {formatUsd(freeShippingThreshold === 0 || subtotal >= freeShippingThreshold ? 0 : deliveryFee)}</small><Link className="button button-primary checkout-button" href="/checkout" onClick={() => setCartOpen(false)}>Continue to checkout <span>↗</span></Link><button className="clear-cart" onClick={clearCart}>Clear cart</button></div>
               </>
             ) : (
               <div className="cart-empty"><span>▱</span><h3>Your cart is looking light.</h3><p>Find something that makes your setup sing.</p><button className="button button-primary" onClick={() => setCartOpen(false)}>Explore gear <span>↗</span></button></div>

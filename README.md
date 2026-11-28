@@ -17,6 +17,8 @@ Open [http://localhost:3000](http://localhost:3000).
 - Responsive storefront with product search and category filters.
 - USD prices with KHR estimates using the default rate of 4,100៛ per USD.
 - Shopping cart persisted in browser local storage.
+- Guest checkout creates pending order requests and displays the store KHQR
+  for manual payment verification.
 - Interactive PC builder with CPU socket, memory type, case fit, GPU clearance,
   and PSU wattage checks.
 - Shareable build URL and optional $20 assembly line item.
@@ -47,7 +49,9 @@ Open [http://localhost:3000](http://localhost:3000).
    already ran the earlier accounts-only schema, run this updated file again.
    It safely extends the schema with customer, catalog, order, payment-record,
    and settings tables plus row-level security. Public signup always creates a
-   `customer` profile.
+   `customer` profile. To enable guest checkout, run `supabase/checkout.sql`
+   after the main schema; it adds a validated order-creation function without
+   granting guests direct table access.
 4. In Supabase **Authentication → URL Configuration**, add
    `http://localhost:3000/auth/confirm` to the allowed redirect URLs. Add your
    production callback URL when deploying.
@@ -78,11 +82,12 @@ orders, update order status, record/update payment statuses, and edit store
 contact, currency-conversion, and delivery-estimate settings. The customer,
 order, and payment lists show the latest 100 records.
 
-Payments are **records only**: no payment provider is connected and checkout
-remains a demo. Admins can manually record cash, bank-transfer, or KHQR
-payments, but the site does not collect card data or verify transactions.
-Orders can be manually entered from phone or in-store sales; online checkout
-does not create orders yet.
+Payments are **manual records**: no payment provider is connected and KHQR
+payments are not automatically verified. Guest checkout creates a pending
+order request and displays the store's static KHQR; staff must verify the
+payment and confirm stock before fulfilling it. Pending requests do not reserve
+inventory. Admins can also manually record cash, bank-transfer, or KHQR
+payments. The site does not collect card data.
 
 Without Supabase environment values, the storefront and PC builder use the
 sample catalog and account/admin pages show setup instructions. Once configured,
