@@ -1,36 +1,92 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cambo PC Build
 
-## Getting Started
+A Cambodia-focused PC hardware storefront and custom PC builder, built with
+Next.js, React, TypeScript, and Tailwind CSS.
 
-First, run the development server:
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Included
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Responsive storefront with product search and category filters.
+- USD prices with KHR estimates using the default rate of 4,100៛ per USD.
+- Shopping cart persisted in browser local storage.
+- Interactive PC builder with CPU socket, memory type, case fit, GPU clearance,
+  and PSU wattage checks.
+- Shareable build URL and optional $20 assembly line item.
+- Model-specific Pinterest product photos that link back to their source pins.
+- 100 additional Pinterest-backed products across all eight product categories,
+  with category filters and incremental loading.
+- Animated storefront details with reduced-motion accessibility support.
+- Supabase-backed admin tools for products, categories, customers, orders,
+  payment records, and store settings.
 
-## Learn More
+## Routes
 
-To learn more about Next.js, take a look at the following resources:
+- `/` — storefront.
+- `/pc-builder` — custom PC configurator.
+- `/register` — customer registration.
+- `/login` — sign in.
+- `/account` — signed-in customer profile.
+- `/admin` — dashboard restricted to manually promoted admins.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Configure accounts with Supabase
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Create a Supabase project and open its **Project Settings → API** page.
+2. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL`,
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_SITE_URL`. For local
+   development, the site URL is `http://localhost:3000`. Never put a Supabase
+   secret/service-role key in the browser or commit it to the project.
+3. In the Supabase SQL Editor, run the contents of `supabase/schema.sql`. If you
+   already ran the earlier accounts-only schema, run this updated file again.
+   It safely extends the schema with customer, catalog, order, payment-record,
+   and settings tables plus row-level security. Public signup always creates a
+   `customer` profile.
+4. In Supabase **Authentication → URL Configuration**, add
+   `http://localhost:3000/auth/confirm` to the allowed redirect URLs. Add your
+   production callback URL when deploying.
+5. Restart the development server and register through `/register`. If email
+   confirmation is enabled, confirm the email before signing in.
+6. To create the first admin, register and confirm the account. Then run this
+   in the Supabase SQL Editor, replacing the email with the trusted account:
 
-## Deploy on Vercel
+   ```sql
+   update public.profiles
+   set role = 'admin'
+   where id = (
+     select id from auth.users where email = 'admin@example.com'
+   );
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   Public signup cannot set or update roles. After the first admin is created,
+   admins can manage customer names and roles in the panel's **Customers**
+   section. The admin page and every write action verify the signed-in admin
+   server-side; Supabase row-level security also protects the tables.
+7. Open `/admin`, go to **Products**, and select **Import sample catalog** to
+   import the existing 110 sample products. The import adds missing products
+   only and does not overwrite existing catalog edits.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The admin panel can create/edit/hide products, adjust stock and compatibility
+specs, create/rename/hide categories, view and update customers, record manual
+orders, update order status, record/update payment statuses, and edit store
+contact, currency-conversion, and delivery-estimate settings. The customer,
+order, and payment lists show the latest 100 records.
+
+Payments are **records only**: no payment provider is connected and checkout
+remains a demo. Admins can manually record cash, bank-transfer, or KHQR
+payments, but the site does not collect card data or verify transactions.
+Orders can be manually entered from phone or in-store sales; online checkout
+does not create orders yet.
+
+Without Supabase environment values, the storefront and PC builder use the
+sample catalog and account/admin pages show setup instructions. Once configured,
+managed catalog and store-setting changes appear in the storefront and builder.
+
+Product photos are loaded from Pinterest's image CDN. Keep the required reuse
+permission for each pin and retain the source links when publishing the site.
